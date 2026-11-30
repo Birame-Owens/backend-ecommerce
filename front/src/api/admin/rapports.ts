@@ -99,4 +99,12 @@ export const rapportsAdminApi = {
 
   export: (payload: { type: string; format: 'excel' | 'csv' | 'pdf' } & ReportPeriodParams) =>
     api.post('/api/admin/rapports/export', payload, { responseType: 'blob' }),
+
+  /** Historique des événements en CSV, identifiants pseudonymisés (analyse hors ligne). */
+  exportEvenements: (params?: { date_debut?: string; date_fin?: string }) =>
+    api.get<Blob>('/api/admin/exports/evenements', { params, responseType: 'blob', timeout: 300_000 }),
+
+  /** Catalogue (produits + catégories) en CSV, pour relier les événements aux produits. */
+  exportCatalogue: () =>
+    api.get<Blob>('/api/admin/exports/catalogue', { responseType: 'blob', timeout: 120_000 }),
 }

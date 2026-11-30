@@ -4,7 +4,9 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EnsureJsonResponse
 {
@@ -22,8 +24,14 @@ class EnsureJsonResponse
 
         $response = $next($request);
 
+        // Les téléchargements en flux (export CSV, fichiers) n'ont pas de contenu
+        // à relire : on les laisse passer tels quels.
+        if ($response instanceof StreamedResponse || $response instanceof BinaryFileResponse) {
+            return $response;
+        }
+
         // ===== CONVERTIR HTML EN JSON POUR LES ERREURS API =====
-        if (($request->is('api/*') || $request->wantsJson()) && $response->status() >= 400) {
+        if (($request->is('api/*') || $request->wantsJson()) && $response->getStatusCode() >= 400) {
             $contentType = $response->headers->get('Content-Type', '');
             
             // Si c'est du HTML ou du texte, convertir en JSON
@@ -36,15 +44,15 @@ class EnsureJsonResponse
                 return response()->json([
                     'success' => false,
                     'message' => $this->extractErrorMessage($content),
-                    'status' => $response->status(),
-                    'error_type' => match($response->status()) {
+                    'status' => $response->getStatusCode(),
+                    'error_type' => match($response->getStatusCode()) {
                         404 => 'not_found',
                         403 => 'forbidden',
                         422 => 'validation_error',
                         500 => 'server_error',
                         default => 'error'
                     }
-                ], $response->status());
+                ], $response->getStatusCode());
             }
         }
 

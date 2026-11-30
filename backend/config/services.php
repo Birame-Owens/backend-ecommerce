@@ -69,4 +69,13 @@ return [
         'default_cost' => env('SHIPPING_DEFAULT_COST', 2500), // Coût par défaut
     ],
 
+    // Export CSV des événements (admin → Comportement). Les visiteurs qui se sont
+    // connectés avec l'un de ces comptes clients (tests, équipe) sont marqués
+    // « interne ». Liste d'identifiants séparés par des virgules.
+    'export_analytique' => [
+        'clients_internes' => array_values(array_filter(array_map(
+            'intval', explode(',', (string) env('EXPORT_CLIENTS_INTERNES', ''))
+        ))),
+    ],
+
 ];
