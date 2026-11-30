@@ -14,11 +14,8 @@ class ExportAnalytiqueTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->withoutMiddleware(\App\Http\Middleware\RateLimitMiddleware::class);
-    }
+    // Pas de withoutMiddleware : la chaîne complète (limitation de débit,
+    // audit, en-têtes) doit accepter une réponse en flux, comme en production.
 
     private function admin(): User
     {
@@ -128,6 +125,15 @@ class ExportAnalytiqueTest extends TestCase
             ->streamedContent();
 
         $this->assertSame(['2026-11-15T23:59:59.500Z'], array_column($this->lireCsv($contenu), 'horodatage'));
+    }
+
+    public function test_en_tetes_de_limitation_sur_la_reponse_en_flux(): void
+    {
+        $reponse = $this->actingAs($this->admin(), 'sanctum')->get('/api/admin/exports/catalogue');
+
+        $reponse->assertOk();
+        $this->assertSame('120', $reponse->headers->get('X-RateLimit-Limit'));
+        $this->assertNotNull($reponse->headers->get('X-RateLimit-Remaining'));
     }
 
     public function test_catalogue_avec_categorie(): void
