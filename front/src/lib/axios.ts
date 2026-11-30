@@ -8,6 +8,9 @@ const api = axios.create({
 
 api.interceptors.response.use(
   (response) => {
+    // Fichiers (export CSV, PDF, Excel) : ne pas toucher. JSON.stringify d'un
+    // Blob donne « {} », le fichier était remplacé par un objet vide.
+    if (estBinaire(response.data)) return response
     try {
       const raw = JSON.stringify(response.data)
       const cleaned = raw.replace(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/g, '')
@@ -23,5 +26,10 @@ api.interceptors.response.use(
     return Promise.reject(error)
   },
 )
+
+function estBinaire(data: unknown): boolean {
+  return (typeof Blob !== 'undefined' && data instanceof Blob)
+    || (typeof ArrayBuffer !== 'undefined' && data instanceof ArrayBuffer)
+}
 
 export default api
