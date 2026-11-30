@@ -4,7 +4,7 @@ import {
 } from 'recharts'
 import {
   Users, Eye, ShoppingCart, CreditCard, CheckCircle2, RefreshCw,
-  Search, AlertTriangle, TrendingDown, Filter, Package, XCircle, Mail,
+  Search, AlertTriangle, TrendingDown, Filter, Package, XCircle, Mail, Download,
 } from 'lucide-react'
 import { rapportsAdminApi, type ComportementReport, type RelancesPanierStats } from '@/api/admin/rapports'
 
@@ -27,6 +27,18 @@ function today() {
 }
 
 function fmt(n: number) { return n.toLocaleString('fr-FR') }
+
+/** Enregistre un fichier reçu de l'API sous le nom donné. */
+function telecharger(blob: Blob, nom: string) {
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nom
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.URL.revokeObjectURL(url)
+}
 
 function KpiCard({ label, value, icon: Icon, tone }: {
   label: string; value: number; icon: React.ElementType; tone: string
@@ -167,6 +179,23 @@ export default function BehaviorPage() {
   const [day, setDay] = useState('')
   const [data, setData] = useState<ComportementReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [exportEnCours, setExportEnCours] = useState<'evenements' | 'catalogue' | null>(null)
+  const [erreurExport, setErreurExport] = useState('')
+
+  const exporter = async (quoi: 'evenements' | 'catalogue') => {
+    setExportEnCours(quoi)
+    setErreurExport('')
+    try {
+      const res = quoi === 'evenements'
+        ? await rapportsAdminApi.exportEvenements()
+        : await rapportsAdminApi.exportCatalogue()
+      telecharger(res.data, `${quoi}_${today()}.csv`)
+    } catch {
+      setErreurExport("L'export a échoué. Réessayez dans un instant.")
+    } finally {
+      setExportEnCours(null)
+    }
+  }
 
   const load = async () => {
     setLoading(true)
@@ -235,8 +264,28 @@ export default function BehaviorPage() {
           >
             <RefreshCw className={`w-4 h-4 text-muted ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />
           </button>
+          {(['evenements', 'catalogue'] as const).map(quoi => (
+            <button
+              key={quoi}
+              onClick={() => exporter(quoi)}
+              disabled={exportEnCours !== null}
+              className="px-3 py-2 rounded-xl border border-beige-300 text-xs font-semibold text-muted hover:bg-beige-200 flex items-center gap-1.5 disabled:opacity-60 transition-colors"
+              title={quoi === 'evenements'
+                ? "Tout l'historique des événements, en CSV. Visiteurs et comptes remplacés par des codes : aucun nom, email ni téléphone."
+                : 'Produits et catégories, en CSV, pour relier les événements aux produits.'}
+            >
+              {exportEnCours === quoi
+                ? <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+                : <Download className="w-3.5 h-3.5" strokeWidth={1.5} />}
+              {quoi === 'evenements' ? 'Événements CSV' : 'Catalogue CSV'}
+            </button>
+          ))}
         </div>
       </div>
+
+      {erreurExport && (
+        <p role="alert" className="-mt-4 mb-6 text-sm text-red-600">{erreurExport}</p>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-24">

@@ -137,6 +137,10 @@ Route::prefix('admin')->group(function () {
         Route::get('/rapports/comportement', [RapportController::class, 'comportement']);
         Route::get('/rapports/performance-produits', [RapportController::class, 'performanceProduits']);
 
+        // Exports CSV pseudonymisés pour l'analyse hors ligne (recommandation, anomalies)
+        Route::get('/exports/evenements', [\App\Http\Controllers\Api\Admin\ExportAnalytiqueController::class, 'evenements']);
+        Route::get('/exports/catalogue', [\App\Http\Controllers\Api\Admin\ExportAnalytiqueController::class, 'catalogue']);
+
 
         // Export et fonctionnalités avancées
         Route::post('/rapports/export', [RapportController::class, 'export']);
