@@ -36,13 +36,12 @@ class RateLimitMiddleware
 
         $response = $next($request);
 
-        return $response->header(
-            'X-RateLimit-Limit',
-            $maxAttempts
-        )->header(
-            'X-RateLimit-Remaining',
-            $this->limiter->remaining($key, $maxAttempts)
-        );
+        // headers->set et non ->header() : cette méthode n'existe pas sur les
+        // réponses en flux (export CSV, fichiers), qui plantaient en 500.
+        $response->headers->set('X-RateLimit-Limit', (string) $maxAttempts);
+        $response->headers->set('X-RateLimit-Remaining', (string) $this->limiter->remaining($key, $maxAttempts));
+
+        return $response;
     }
 
     protected function resolveRequestSignature(Request $request): string

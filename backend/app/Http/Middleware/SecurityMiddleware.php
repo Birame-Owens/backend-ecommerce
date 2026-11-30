@@ -50,7 +50,10 @@ class RateLimitingMiddleware
 
         RateLimiter::hit($limiter, $decay);
 
-        return $next($request)->header('X-RateLimit-Remaining', RateLimiter::remaining($limiter, $limit));
+        $response = $next($request);
+        $response->headers->set('X-RateLimit-Remaining', (string) RateLimiter::remaining($limiter, $limit));
+
+        return $response;
     }
 
     protected function limitByUser(Request $request, Closure $next, string $key, int $limit, int $decay): Response
@@ -68,9 +71,11 @@ class RateLimitingMiddleware
 
         RateLimiter::hit($limiter, $decay);
 
-        return $next($request)
-            ->header('X-RateLimit-Limit', $limit)
-            ->header('X-RateLimit-Remaining', RateLimiter::remaining($limiter, $limit))
-            ->header('X-RateLimit-Reset', RateLimiter::resetAfter($limiter));
+        $response = $next($request);
+        $response->headers->set('X-RateLimit-Limit', (string) $limit);
+        $response->headers->set('X-RateLimit-Remaining', (string) RateLimiter::remaining($limiter, $limit));
+        $response->headers->set('X-RateLimit-Reset', (string) RateLimiter::resetAfter($limiter));
+
+        return $response;
     }
 }
