@@ -67,6 +67,8 @@ export interface ProductDetail {
 export interface ProductPageData {
   product: ProductDetail
   related_products: ProductClient[]
+  /** Origine des produits similaires : version du modèle, ou règle de repli. */
+  related_source?: string
 }
 
 export const catalogClientApi = {
