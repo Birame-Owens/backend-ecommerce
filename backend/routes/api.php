@@ -141,6 +141,9 @@ Route::prefix('admin')->group(function () {
         Route::get('/exports/evenements', [\App\Http\Controllers\Api\Admin\ExportAnalytiqueController::class, 'evenements']);
         Route::get('/exports/catalogue', [\App\Http\Controllers\Api\Admin\ExportAnalytiqueController::class, 'catalogue']);
 
+        // Produits similaires calculés par le module d'analyse (lecture seule)
+        Route::get('/recommandations', [\App\Http\Controllers\Api\Admin\RecommandationController::class, 'index']);
+
 
         // Export et fonctionnalités avancées
         Route::post('/rapports/export', [RapportController::class, 'export']);
