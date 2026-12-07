@@ -134,7 +134,10 @@ export function ProductDetailPage() {
   const relatedShown = related.slice(0, 4)
   const recoOptions = {
     source: 'produits_similaires',
-    version: 'categorie_v1', // même catégorie, triés par ventes (pas encore de modèle)
+    // Origine des produits affichés, donnée par l'API : « itemknn_v1 » (voisins
+    // calculés par le module d'analyse) ou « categorie_v1 » (même catégorie,
+    // triés par ventes). Permet de comparer le taux de clic des deux.
+    version: data?.related_source ?? 'categorie_v1',
     produitOrigine: product?.id,
     produits: relatedShown.map((p) => p.id),
   }

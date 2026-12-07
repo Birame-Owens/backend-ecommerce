@@ -8,6 +8,7 @@ namespace App\Services\Client;
 use App\Models\Produit;
 use App\Models\Category;
 use App\Models\AvisClient;
+use App\Models\RecommandationProduit;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use App\Models\ShopSetting;
@@ -669,20 +670,12 @@ class ProductService
                 return null;
             }
 
-            $related = Produit::where('est_visible', true)
-                ->where('id', '!=', $product->id)
-                ->where('categorie_id', $product->categorie_id)
-                ->with(['images_produits' => function ($q) {
-                    $q->where('est_principale', true);
-                }])
-                ->orderByDesc('nombre_ventes')
-                ->orderByDesc('note_moyenne')
-                ->limit(8)
-                ->get();
+            [$related, $source] = $this->produitsSimilaires($product);
 
             return [
                 'product'          => $this->formatProductDetails($product),
                 'related_products' => $related->map(fn($p) => $this->formatProductCard($p))->toArray(),
+                'related_source'   => $source,
                 'product_id'       => $product->id,
             ];
         });
@@ -703,7 +696,59 @@ class ProductService
             'data'    => [
                 'product'          => $cached['product'],
                 'related_products' => $cached['related_products'],
+                'related_source'   => $cached['related_source'] ?? config('recommandations.version_repli'),
             ],
         ];
+    }
+
+    /**
+     * Produits similaires de la fiche produit, et l'étiquette de leur origine.
+     *
+     * D'abord les voisins calculés par le module d'analyse (ItemKNN de session,
+     * table recommandations_produits), dans leur ordre ; seuls les produits
+     * encore visibles sont gardés. S'il en manque — table vide, calcul trop
+     * ancien, produit neuf — on complète avec l'ancienne règle : même
+     * catégorie, triés par ventes.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: string}
+     */
+    private function produitsSimilaires(Produit $product): array
+    {
+        $limite = (int) config('recommandations.limite', 8);
+        $version = (string) config('recommandations.version');
+        $avecImage = ['images_produits' => fn ($q) => $q->where('est_principale', true)];
+
+        $ids = RecommandationProduit::where('produit_id', $product->id)
+            ->where('version', $version)
+            ->where('calcule_le', '>=', now()->subHours((int) config('recommandations.fraicheur_heures', 72)))
+            ->orderBy('rang')
+            ->pluck('voisin_id');
+
+        $voisins = collect();
+        if ($ids->isNotEmpty()) {
+            $ordre = $ids->flip();
+            $voisins = Produit::whereIn('id', $ids)
+                ->where('est_visible', true)
+                ->where('id', '!=', $product->id)
+                ->with($avecImage)
+                ->get()
+                ->sortBy(fn ($p) => $ordre[$p->id])
+                ->values()
+                ->take($limite);
+        }
+
+        $manque = $limite - $voisins->count();
+        $complement = $manque <= 0 ? collect() : Produit::where('est_visible', true)
+            ->where('categorie_id', $product->categorie_id)
+            ->whereNotIn('id', $voisins->pluck('id')->push($product->id))
+            ->with($avecImage)
+            ->orderByDesc('nombre_ventes')
+            ->orderByDesc('note_moyenne')
+            ->limit($manque)
+            ->get();
+
+        $source = $voisins->isNotEmpty() ? $version : (string) config('recommandations.version_repli');
+
+        return [$voisins->concat($complement)->values(), $source];
     }
 }
